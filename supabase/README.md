@@ -67,3 +67,17 @@ even when the policies are correct. Run 0001 first, then 0002.
   on `bookings`. No role gets DELETE on `profiles` or `sessions`.
 - `storage.objects`: anyone can read avatars; a student can write only inside
   `avatars/<their-user-id>/`.
+
+## Screenshots
+
+### Login Screen
+![Login Screen](../Screenshots/573abfc6-ab87-4f81-94b7-0e98fd2f719e.jpg)
+
+### Sessions Screen
+![Sessions Screen](../Screenshots/97ddf5fe-164c-4735-b9f9-633efd710df4.jpg)
+
+### Session Details
+![Session Details](../Screenshots/0d05b112-f8d4-4688-b979-923d645a0c7c.jpg)
+
+### My Bookings
+![My Bookings](../Screenshots/a93765e3-2dcc-4e2a-a507-fdaad710b2b0.jpg)
