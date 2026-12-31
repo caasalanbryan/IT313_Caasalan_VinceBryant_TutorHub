@@ -493,6 +493,10 @@ The screen includes a session summary, loading indicator, error banner, and keyb
 
 The `MyBookingsScreen.tsx` allows students to view and manage their tutoring session bookings.
 
+**Own Enhancement: Bookings Grouped by Weekday**
+
+Bookings are organized into weekday sections from Monday to Sunday based on the scheduled session date. This makes it easier for students to view their weekly tutoring schedule and identify which bookings belong to each day. The screen uses React Native's `SectionList` to display the grouped bookings.
+
 **Booking Information**
 
 Each booking card displays the session subject, tutor, schedule, requested topic, and Student ID. It also displays the check-in status when the student has successfully checked in.
