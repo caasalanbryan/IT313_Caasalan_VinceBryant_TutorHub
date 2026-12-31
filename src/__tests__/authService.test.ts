@@ -1,3 +1,4 @@
+
 import type { ProfileRow } from '@/types/database';
 import { AuthError, signIn, signUp } from '@/services/authService';
 
@@ -9,7 +10,9 @@ type MockedClient = {
   from: jest.Mock;
 };
 
-const { supabase } = jest.requireMock('@/lib/supabase') as { supabase: MockedClient };
+const { supabase } = jest.requireMock('@/lib/supabase') as {
+  supabase: MockedClient;
+};
 
 const PROFILE: ProfileRow = {
   id: 'user-1',
@@ -34,20 +37,30 @@ function builder(result: { data: unknown; error: unknown }) {
 
   chain.single = jest.fn(async () => result);
   chain.maybeSingle = jest.fn(async () => result);
-  chain.then = (resolve: (value: unknown) => unknown) => Promise.resolve(result).then(resolve);
+  chain.then = (resolve: (value: unknown) => unknown) =>
+    Promise.resolve(result).then(resolve);
 
   return chain;
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  supabase.from.mockImplementation(() => builder({ data: PROFILE, error: null }));
+  supabase.from.mockImplementation(() =>
+    builder({ data: PROFILE, error: null }),
+  );
 });
 
 describe('signIn', () => {
   it('returns the profile of the signed in account', async () => {
     supabase.auth.signInWithPassword.mockResolvedValue({
-      data: { user: { id: 'user-1', email: 'ana@ustp.edu.ph', user_metadata: {} }, session: {} },
+      data: {
+        user: {
+          id: 'user-1',
+          email: 'ana@ustp.edu.ph',
+          user_metadata: {},
+        },
+        session: {},
+      },
       error: null,
     });
 
@@ -57,6 +70,7 @@ describe('signIn', () => {
       email: 'ana@ustp.edu.ph',
       password: 'secret1',
     });
+
     expect(user).toEqual({
       id: 'user-1',
       email: 'ana@ustp.edu.ph',
@@ -68,13 +82,37 @@ describe('signIn', () => {
   it('turns a wrong password into a friendly message', async () => {
     supabase.auth.signInWithPassword.mockResolvedValue({
       data: { user: null, session: null },
-      error: { message: 'Invalid login credentials', code: 'invalid_credentials' },
+      error: {
+        message: 'Invalid login credentials',
+        code: 'invalid_credentials',
+      },
     });
 
-    await expect(signIn('ana@ustp.edu.ph', 'wrong1')).rejects.toThrow(AuthError);
-    await expect(signIn('ana@ustp.edu.ph', 'wrong1')).rejects.toThrow(
-      'Email or password is not correct.',
-    );
+    await expect(
+      signIn('ana@ustp.edu.ph', 'wrong1'),
+    ).rejects.toThrow(AuthError);
+
+    await expect(
+      signIn('ana@ustp.edu.ph', 'wrong1'),
+    ).rejects.toThrow('Email or password is not correct.');
+  });
+
+  it('shows a friendly message for an unexpected authentication error', async () => {
+    supabase.auth.signInWithPassword.mockResolvedValue({
+      data: { user: null, session: null },
+      error: {
+        message: 'Internal server error',
+        code: 'unexpected_error',
+      },
+    });
+
+    await expect(
+      signIn('ana@ustp.edu.ph', 'secret1'),
+    ).rejects.toThrow(AuthError);
+
+    await expect(
+      signIn('ana@ustp.edu.ph', 'secret1'),
+    ).rejects.toThrow('Something went wrong. Please try again.');
   });
 });
 
@@ -98,7 +136,10 @@ describe('signUp', () => {
   it('reports a duplicate email in plain words', async () => {
     supabase.auth.signUp.mockResolvedValue({
       data: { user: null, session: null },
-      error: { message: 'User already registered', code: 'user_already_exists' },
+      error: {
+        message: 'User already registered',
+        code: 'user_already_exists',
+      },
     });
 
     await expect(
@@ -108,6 +149,8 @@ describe('signUp', () => {
         email: 'ana@ustp.edu.ph',
         password: 'secret1',
       }),
-    ).rejects.toThrow('An account already uses this email. Sign in instead.');
+    ).rejects.toThrow(
+      'An account already uses this email. Sign in instead.',
+    );
   });
 });

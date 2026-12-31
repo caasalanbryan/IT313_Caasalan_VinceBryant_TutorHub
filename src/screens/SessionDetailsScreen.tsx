@@ -1,3 +1,4 @@
+
 import { Ionicons } from '@expo/vector-icons';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
@@ -15,11 +16,18 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { StatusView } from '@/components/StatusView';
-import { useCancelBooking, useCheckInBooking, useConfirmedBooking } from '@/hooks/useBookings';
+import {
+  useCancelBooking,
+  useCheckInBooking,
+  useConfirmedBooking,
+} from '@/hooks/useBookings';
 import { useReminderId } from '@/hooks/useReminder';
 import { useSessionQuery } from '@/hooks/useSessions';
-import { takeReminderId } from '@/services/reminderStore';
-import { cancelSessionReminder } from '@/utils/notifications';
+import { setReminderId, takeReminderId } from '@/services/reminderStore';
+import {
+  cancelSessionReminder,
+  scheduleSessionReminder,
+} from '@/utils/notifications';
 import type { RootStackParamList } from '@/navigation/types';
 import {
   CHECK_IN_RADIUS_METERS,
@@ -30,16 +38,24 @@ import {
 import { formatCheckInTime, nextSessionStart } from '@/utils/schedule';
 import { cardShadow, colors, radius, spacing, typography } from '@/utils/theme';
 
-type SessionDetailsProps = NativeStackScreenProps<RootStackParamList, 'SessionDetails'>;
+type SessionDetailsProps = NativeStackScreenProps<
+  RootStackParamList,
+  'SessionDetails'
+>;
 
-export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps) {
+export function SessionDetailsScreen({
+  navigation,
+  route,
+}: SessionDetailsProps) {
   const sessionQuery = useSessionQuery(route.params.sessionId);
   const { booking } = useConfirmedBooking(route.params.sessionId);
   const checkInMutation = useCheckInBooking();
   const cancelMutation = useCancelBooking();
+
   const { reminderId, reload: reloadReminder } = useReminderId(booking?.id);
 
   const [isCheckingIn, setIsCheckingIn] = useState(false);
+  const [isReminderLoading, setIsReminderLoading] = useState(false);
   const [checkInMessage, setCheckInMessage] = useState<string | null>(null);
 
   const session = sessionQuery.data;
@@ -49,28 +65,73 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
       return;
     }
 
-    Alert.alert('Cancel this booking?', 'Your seat is released and the reminder is removed.', [
-      { text: 'Keep booking', style: 'cancel' },
-      {
-        text: 'Cancel booking',
-        style: 'destructive',
-        onPress: () => {
-          cancelMutation.mutate(booking);
+    Alert.alert(
+      'Cancel this booking?',
+      'Your seat is released and the reminder is removed.',
+      [
+        { text: 'Keep booking', style: 'cancel' },
+        {
+          text: 'Cancel booking',
+          style: 'destructive',
+          onPress: () => {
+            cancelMutation.mutate(booking);
+          },
         },
-      },
-    ]);
+      ],
+    );
   }, [booking, cancelMutation]);
 
-  const handleRemoveReminder = useCallback(async () => {
-    if (booking === undefined) {
+  const handleToggleReminder = useCallback(async () => {
+    if (
+      booking === undefined ||
+      session === undefined ||
+      isReminderLoading
+    ) {
       return;
     }
 
-    const saved = await takeReminderId(booking.id);
-    await cancelSessionReminder(saved);
-    reloadReminder();
-    setCheckInMessage('Reminder removed. You will not get a notification for this session.');
-  }, [booking, reloadReminder]);
+    setIsReminderLoading(true);
+    setCheckInMessage(null);
+
+    try {
+      if (reminderId !== null) {
+        const saved = await takeReminderId(booking.id);
+        await cancelSessionReminder(saved);
+        reloadReminder();
+
+        setCheckInMessage('Reminder cancelled.');
+        return;
+      }
+
+      const newReminderId = await scheduleSessionReminder(session);
+
+      if (newReminderId === null) {
+        setCheckInMessage(
+          'Could not set reminder. Please allow notifications and try again.',
+        );
+        return;
+      }
+
+      await setReminderId(booking.id, newReminderId);
+      reloadReminder();
+
+      setCheckInMessage(
+  'Reminder set for 30 minutes before the session.',
+  );
+    } catch {
+      setCheckInMessage(
+        'Something went wrong while updating the reminder.',
+      );
+    } finally {
+      setIsReminderLoading(false);
+    }
+  }, [
+    booking,
+    session,
+    reminderId,
+    isReminderLoading,
+    reloadReminder,
+  ]);
 
   const handleCheckIn = useCallback(async () => {
     if (session === undefined || booking === undefined) {
@@ -91,7 +152,8 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
     setCheckInMessage(null);
 
     try {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission =
+        await Location.requestForegroundPermissionsAsync();
 
       if (!permission.granted) {
         if (permission.canAskAgain) {
@@ -113,6 +175,7 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
             ],
           );
         }
+
         return;
       }
 
@@ -121,10 +184,15 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
       });
 
       const distance = haversineDistance(
-        { latitude: position.coords.latitude, longitude: position.coords.longitude },
-        { latitude: roomLatitude, longitude: roomLongitude },
+        {
+          latitude: position.coords.latitude,
+          longitude: position.coords.longitude,
+        },
+        {
+          latitude: roomLatitude,
+          longitude: roomLongitude,
+        },
       );
-
 
       if (!isWithinCheckInRadius(distance)) {
         setCheckInMessage(
@@ -134,6 +202,7 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
       }
 
       const updated = await checkInMutation.mutateAsync(booking);
+
       setCheckInMessage(
         `Checked in at ${session.room} · ${formatDistance(distance)} away at ${formatCheckInTime(updated.checkedInAt ?? new Date().toISOString())}.`,
       );
@@ -183,27 +252,53 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
   const details = [
     { label: 'Category', value: session.category },
     { label: 'Schedule', value: session.schedule },
-    { label: 'Next session', value: nextSessionStart(session).toLocaleString() },
+    {
+      label: 'Next session',
+      value: nextSessionStart(session).toLocaleString(),
+    },
     { label: 'Room', value: session.room },
     { label: 'Tutor', value: `${session.tutor} · ${session.program}` },
-    { label: 'Seats', value: session.booked ? 'Fully booked' : `${session.seats} seats available` },
-    { label: 'Check-in', value: session.latitude === null ? 'Not available' : 'Within 200 m of the room' },
+    {
+      label: 'Seats',
+      value: session.booked
+        ? 'Fully booked'
+        : `${session.seats} seats available`,
+    },
+    {
+      label: 'Check-in',
+      value:
+        session.latitude === null
+          ? 'Not available'
+          : 'Within 200 m of the room',
+    },
   ];
 
   return (
     <SafeAreaView style={styles.screen} edges={['bottom']}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={[styles.hero, cardShadow]}>
           <View style={styles.heroTop}>
-            <View style={[styles.avatar, { backgroundColor: session.color }]}>
-              <Text style={styles.avatarText}>{session.subject.charAt(0).toUpperCase()}</Text>
+            <View
+              style={[
+                styles.avatar,
+                { backgroundColor: session.color },
+              ]}
+            >
+              <Text style={styles.avatarText}>
+                {session.subject.charAt(0).toUpperCase()}
+              </Text>
             </View>
+
             <View style={styles.heroText}>
               <Text style={styles.subject}>{session.subject}</Text>
               <Text style={styles.tutor}>
                 {session.tutor} · {session.program}
               </Text>
             </View>
+
             {booking !== undefined ? (
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>Booked</Text>
@@ -216,8 +311,12 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
           <View style={styles.detailList}>
             {details.map((detail) => (
               <View key={detail.label} style={styles.detailRow}>
-                <Text style={styles.detailLabel}>{detail.label}</Text>
-                <Text style={styles.detailValue}>{detail.value}</Text>
+                <Text style={styles.detailLabel}>
+                  {detail.label}
+                </Text>
+                <Text style={styles.detailValue}>
+                  {detail.value}
+                </Text>
               </View>
             ))}
           </View>
@@ -226,35 +325,45 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
         {booking !== undefined ? (
           <View style={[styles.card, cardShadow]}>
             <Text style={styles.cardTitle}>Your booking</Text>
-            <Text style={styles.meta}>Topic: {booking.topic}</Text>
-            <Text style={styles.meta}>Student ID: {booking.studentId}</Text>
+
+            <Text style={styles.meta}>
+              Topic: {booking.topic}
+            </Text>
+
+            <Text style={styles.meta}>
+              Student ID: {booking.studentId}
+            </Text>
+
             <View style={styles.reminderRow}>
               <Ionicons
-                name={reminderId !== null ? 'notifications' : 'notifications-off'}
+                name={
+                  reminderId !== null
+                    ? 'notifications'
+                    : 'notifications-off'
+                }
                 size={16}
-                color={reminderId !== null ? colors.success : colors.textMuted}
+                color={
+                  reminderId !== null
+                    ? colors.success
+                    : colors.textMuted
+                }
               />
+
               <Text style={styles.meta}>
                 {reminderId !== null
-                  ? 'Reminder set for 30 minutes before the session.'
-                  : 'No reminder. Allow notifications to get one.'}
+                  ? 'Reminder is set.'
+                  : 'No reminder set.'}
               </Text>
-              {reminderId !== null ? (
-                <Text
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void handleRemoveReminder();
-                  }}
-                  style={styles.removeReminder}
-                >
-                  Remove
-                </Text>
-              ) : null}
             </View>
 
             {booking.checkedInAt !== null ? (
               <View style={styles.checkedIn}>
-                <Ionicons name="checkmark-circle" size={18} color={colors.success} />
+                <Ionicons
+                  name="checkmark-circle"
+                  size={18}
+                  color={colors.success}
+                />
+
                 <Text style={styles.checkedInText}>
                   Checked in {formatCheckInTime(booking.checkedInAt)}
                 </Text>
@@ -262,7 +371,9 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
             ) : null}
 
             {checkInMessage !== null ? (
-              <Text style={styles.checkInMessage}>{checkInMessage}</Text>
+              <Text style={styles.checkInMessage}>
+                {checkInMessage}
+              </Text>
             ) : null}
           </View>
         ) : null}
@@ -271,6 +382,23 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
       <View style={styles.footer}>
         {booking !== undefined ? (
           <>
+            <PrimaryButton
+              label={
+                reminderId !== null
+                  ? 'Cancel Reminder'
+                  : 'Remind me'
+              }
+              icon={
+                reminderId !== null
+                  ? 'notifications-off-outline'
+                  : 'notifications-outline'
+              }
+              onPress={() => {
+                void handleToggleReminder();
+              }}
+              loading={isReminderLoading}
+            />
+
             {booking.checkedInAt === null ? (
               <PrimaryButton
                 label="Check In"
@@ -279,8 +407,10 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
                   void handleCheckIn();
                 }}
                 loading={isCheckingIn}
+                style={styles.footerGap}
               />
             ) : null}
+
             <PrimaryButton
               label="Cancel Booking"
               variant="danger"
@@ -294,7 +424,11 @@ export function SessionDetailsScreen({ navigation, route }: SessionDetailsProps)
             label={session.booked ? 'Session full' : 'Book Session'}
             icon="calendar-outline"
             disabled={session.booked}
-            onPress={() => navigation.navigate('BookSession', { sessionId: session.id })}
+            onPress={() =>
+              navigation.navigate('BookSession', {
+                sessionId: session.id,
+              })
+            }
           />
         )}
       </View>
@@ -420,12 +554,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     marginTop: spacing.sm,
-  },
-  removeReminder: {
-    marginLeft: 'auto',
-    fontSize: typography.small,
-    fontWeight: '700',
-    color: colors.danger,
   },
   checkedIn: {
     flexDirection: 'row',

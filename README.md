@@ -454,7 +454,7 @@ Check-in is accepted only when the student is within the configured check-in rad
 
 **Reminder Management**
 
-The screen displays whether a session reminder is available. Students can remove an existing reminder, which cancels the scheduled local notification and updates the reminder status.
+The screen displays the current reminder status. Students can schedule a local reminder 30 minutes before the session or cancel an existing reminder. The screen also displays loading and feedback messages while reminder actions are processed.
 
 **Error Handling**
 

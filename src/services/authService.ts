@@ -67,7 +67,8 @@ function mapAuthError(message: string, code: string | undefined): string {
     return NETWORK_ERROR;
   }
 
-  return message;
+    console.warn('TutorHub authentication error:', message);
+  return 'Something went wrong. Please try again.';
 }
 
 function toAuthUser(profile: ProfileRow): AuthUser {
