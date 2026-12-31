@@ -1,11 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  FlatList,
+  SectionList,
   Pressable,
   StyleSheet,
   Text,
@@ -30,6 +30,51 @@ export function MyBookingsScreen() {
   const bookings = data ?? [];
   const sessions = sessionsQuery.data ?? [];
   const confirmed = bookings.filter((booking) => booking.status === 'confirmed');
+  const weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
+const sections = useMemo(() => {
+  const grouped = new Map<
+    number,
+    { title: string; dayIndex: number; data: Booking[] }
+  >();
+
+  bookings.forEach((booking) => {
+    const session = sessions.find(
+      (item) => item.id === booking.sessionId,
+    );
+
+    const parsedDate = session
+      ? new Date(`${session.date}T00:00:00`)
+      : null;
+
+    const dayIndex =
+      parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? (parsedDate.getDay() + 6) % 7
+        : 7;
+
+    if (!grouped.has(dayIndex)) {
+      grouped.set(dayIndex, {
+        title: weekdayNames[dayIndex] ?? 'Schedule unavailable',
+        dayIndex,
+        data: [],
+      });
+    }
+
+    grouped.get(dayIndex)?.data.push(booking);
+  });
+
+  return Array.from(grouped.values())
+    .sort((a, b) => a.dayIndex - b.dayIndex)
+    .map(({ title, data }) => ({ title, data }));
+}, [bookings, sessions]);
 
   const findSession = useCallback(
     (sessionId: number) => sessions.find((session) => session.id === sessionId),
@@ -71,15 +116,15 @@ export function MyBookingsScreen() {
           <Text style={styles.loadingText}>Loading your bookings…</Text>
         </View>
       ) : (
-        <FlatList
-          data={bookings}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.listContent}
-          refreshing={isRefetching || sessionsQuery.isRefetching}
-          onRefresh={() => {
-            void refetch();
-            void sessionsQuery.refetch();
-          }}
+        <SectionList
+  sections={sections}
+  keyExtractor={(item) => item.id}
+  stickySectionHeadersEnabled={false}
+  renderSectionHeader={({ section }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{section.title}</Text>
+    </View>
+  )}
           renderItem={({ item }) => {
             const session = findSession(item.sessionId);
             const cancelled = item.status === 'cancelled';
@@ -262,4 +307,16 @@ const styles = StyleSheet.create({
   emptyButton: {
     marginTop: spacing.lg,
   },
+  sectionHeader: {
+  marginTop: spacing.md,
+  marginBottom: spacing.sm,
+  paddingVertical: spacing.sm,
+  paddingHorizontal: spacing.xs,
+},
+
+sectionTitle: {
+  fontSize: typography.body,
+  fontWeight: '800',
+  color: colors.navy,
+},
 });
