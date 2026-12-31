@@ -790,7 +790,7 @@ Fill in only details that have been personally verified. Do not leave example cr
 - **Demo account:** Add the instructor-approved demo email and password here, or state that the instructor should register a test account. Do not publish a personal account password.
 - **Automated test result:** Replace this line with the actual result of `npm test`.
 - **TypeScript check:** Replace this line with the actual result of `npx tsc --noEmit`.
-- **Expo/EAS preview build:** Add the real preview build URL after a successful build. If no build was produced, remove this line rather than inventing a link.
+- **Expo/EAS preview build:** [TutorHub Android APK Preview](https://expo.dev/accounts/bryancaasalan/projects/tutorhub/builds/a2d0c76d-54d7-446f-92ec-4bff46155772) — Successfully built and tested on an Android device.
 
 
 ### Debugging and Problem-Solving Record
