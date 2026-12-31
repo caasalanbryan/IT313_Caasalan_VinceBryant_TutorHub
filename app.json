@@ -51,6 +51,12 @@
       ],
       "expo-notifications",
       "expo-asset"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "5c92063d-e29e-4973-813f-eb41715a7799"
+      }
+    },
+    "owner": "bryancaasalan"
   }
 }
