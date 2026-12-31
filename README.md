@@ -818,3 +818,13 @@ Fill in only details that have been personally verified. Do not leave example cr
 - [ ] Add a real demo-account instruction and preview-build link, if available.
 - [ ] Review the GitHub repository access and confirm the instructor can open it.
 - [ ] Ensure the commit history contains meaningful development commits; empty commits do not demonstrate development work.
+
+## Testing
+
+TutorHub uses Jest and React Native Testing Library for component,
+screen, and utility testing.
+
+### Run Tests
+
+```bash
+npm test -- --runInBand
