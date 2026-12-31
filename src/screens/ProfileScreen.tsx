@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useProfilePhotoStore } from '@/data/profilePhoto';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useState } from 'react';
@@ -53,6 +54,9 @@ export function ProfileScreen() {
   const removeMutation = useRemoveAvatar();
 
   const profile = profileQuery.data;
+  const savedPhoto = useProfilePhotoStore((state) =>
+    state.userId === user?.id ? state.avatarUrl : null,
+);
   const [isEditing, setIsEditing] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [draft, setDraft] = useState<UserProfile | null>(profile ?? null);
@@ -236,7 +240,10 @@ export function ProfileScreen() {
     <SafeAreaView style={styles.safeArea} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
-          <Avatar photoUri={profile?.avatarUrl ?? null} name={displayName} />
+        <Avatar
+          photoUri={profileQuery.isSuccess ? profile?.avatarUrl ?? null : savedPhoto}
+          name={displayName}
+        />
           <Text style={styles.name}>{displayName}</Text>
           <Text style={styles.meta}>
             {profile !== undefined && profile.studentId.length > 0

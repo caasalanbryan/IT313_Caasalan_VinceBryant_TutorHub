@@ -1,3 +1,4 @@
+import { useProfilePhotoStore } from '@/data/profilePhoto';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useAuth } from '@/data/auth';
@@ -62,6 +63,13 @@ export function useUploadAvatar() {
     },
     onSuccess: (profile) => {
       queryClient.setQueryData(profileQueryKey(profile.id), profile);
+
+      if (profile.avatarUrl !== null) {
+        useProfilePhotoStore.getState().setProfilePhoto(
+          profile.id,
+          profile.avatarUrl,
+        );
+      }
     },
   });
 }
@@ -81,6 +89,7 @@ export function useRemoveAvatar() {
     },
     onSuccess: (profile) => {
       queryClient.setQueryData(profileQueryKey(profile.id), profile);
+      useProfilePhotoStore.getState().clearProfilePhoto(profile.id);
     },
   });
 }
