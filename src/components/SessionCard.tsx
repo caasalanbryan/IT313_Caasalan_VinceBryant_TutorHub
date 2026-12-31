@@ -1,3 +1,4 @@
+
 import { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -7,21 +8,26 @@ import { cardShadow, colors, radius, spacing, typography } from '@/utils/theme';
 type SessionCardProps = {
   session: TutoringSession;
   onPress: () => void;
+  hasConflict?: boolean;
 };
 
-/**
- * Reusable session card. Memoised because the list re-renders on every search
- * keystroke while most cards stay the same.
- */
-function SessionCardComponent({ session, onPress }: SessionCardProps) {
+function SessionCardComponent({
+  session,
+  onPress,
+  hasConflict = false,
+}: SessionCardProps) {
   const initial = session.subject.charAt(0).toUpperCase();
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${session.subject}, tutor ${session.tutor}`}
+      accessibilityLabel={`${session.subject}, tutor ${session.tutor}${hasConflict ? ', schedule conflict' : ''}`}
       onPress={onPress}
-      style={({ pressed }) => [styles.card, cardShadow, pressed && styles.cardPressed]}
+      style={({ pressed }) => [
+        styles.card,
+        cardShadow,
+        pressed && styles.cardPressed,
+      ]}
     >
       <View style={styles.header}>
         <View style={[styles.avatar, { backgroundColor: session.color }]}>
@@ -37,11 +43,19 @@ function SessionCardComponent({ session, onPress }: SessionCardProps) {
           </Text>
         </View>
 
-        {session.booked ? (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>Booked</Text>
-          </View>
-        ) : null}
+        <View style={styles.badges}>
+          {session.booked ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>Booked</Text>
+            </View>
+          ) : null}
+
+          {hasConflict ? (
+            <View style={styles.conflictBadge}>
+              <Text style={styles.conflictBadgeText}>Conflict</Text>
+            </View>
+          ) : null}
+        </View>
       </View>
 
       <View style={styles.categoryRow}>
@@ -110,6 +124,10 @@ const styles = StyleSheet.create({
     fontSize: typography.small,
     color: colors.textMuted,
   },
+  badges: {
+    alignItems: 'flex-end',
+    gap: spacing.xs,
+  },
   badge: {
     backgroundColor: colors.successSoft,
     borderRadius: radius.pill,
@@ -120,6 +138,19 @@ const styles = StyleSheet.create({
     fontSize: typography.tiny,
     fontWeight: '800',
     color: colors.success,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+  },
+  conflictBadge: {
+    backgroundColor: '#FEF2F2',
+    borderRadius: radius.pill,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 4,
+  },
+  conflictBadgeText: {
+    fontSize: typography.tiny,
+    fontWeight: '800',
+    color: colors.danger,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
   },

@@ -25,6 +25,7 @@ import {
   useFilterStore,
 } from '@/data/filters';
 import { useSessionsQuery } from '@/hooks/useSessions';
+import { useHasConflict } from '@/hooks/useBookings';
 import type { MainTabsParamList, RootStackParamList } from '@/navigation/types';
 import { SESSION_CATEGORIES, type CategoryFilter, type TutoringSession } from '@/types/tutoring';
 import { filterSessions } from '@/utils/filterSessions';
@@ -46,6 +47,7 @@ export function SessionsScreen({ navigation }: SessionsScreenProps) {
 
   const sessionsQuery = useSessionsQuery();
   const sessions = sessionsQuery.data ?? [];
+  const hasConflict = useHasConflict();
 
   const visibleSessions = useMemo(
     () => filterSessions(sessions, query, category),
@@ -77,8 +79,12 @@ export function SessionsScreen({ navigation }: SessionsScreenProps) {
           data={visibleSessions}
           keyExtractor={(item) => item.id.toString()}
           renderItem={({ item }) => (
-            <SessionCard session={item} onPress={() => openSession(item)} />
-          )}
+  <SessionCard
+    session={item}
+    onPress={() => openSession(item)}
+    hasConflict={hasConflict(item, sessions) !== null}
+  />
+)}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
           refreshing={sessionsQuery.isRefetching}

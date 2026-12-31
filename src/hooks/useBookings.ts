@@ -39,11 +39,13 @@ export type CreateBookingInput = {
   session: TutoringSession;
   topic: string;
   studentId?: string;
+  allowConflict?: boolean;
 };
 
 export type CreateBookingResult =
   | { ok: true; booking: Booking }
-  | { ok: false; message: string };
+  | { ok: false; message: string }
+  | { ok: false; message: string; conflict: TutoringSession };
 
 /**
  * Creates a booking: checks for a schedule clash and a duplicate first, then
@@ -89,12 +91,13 @@ export function useCreateBooking() {
 
       const conflict = hasConflict(input.session, bookedSessions);
 
-      if (conflict !== null) {
-        return {
-          ok: false,
-          message: `This time clashes with ${conflict.subject} (${conflict.schedule}). Cancel that booking first.`,
-        };
-      }
+if (conflict !== null && !input.allowConflict) {
+  return {
+    ok: false,
+    message: `This session overlaps with ${conflict.subject} (${conflict.schedule}).`,
+    conflict,
+  };
+}
 
       const booking = await insertBooking({
         userId,

@@ -54,32 +54,41 @@ export function BookSessionScreen({ navigation, route }: BookSessionProps) {
     setErrors((current) => ({ ...current, topic: undefined }));
   }, []);
 
-  const handleSubmit = useCallback(async () => {
-    const nextErrors: FormErrors = {
-      studentId: validateStudentId(studentId),
-      topic: validateTopic(topic),
-    };
-
-    setErrors(nextErrors);
-
-    if (nextErrors.studentId !== undefined || nextErrors.topic !== undefined) {
-      return;
-    }
-
+  const saveBooking = useCallback(
+  async (allowConflict: boolean) => {
     if (session === undefined) {
       return;
     }
-
-    setFormError(null);
 
     try {
       const result = await createBooking.mutateAsync({
         session,
         topic: topic.trim(),
         studentId,
+        allowConflict,
       });
 
       if (!result.ok) {
+        if ('conflict' in result) {
+          Alert.alert(
+            'Schedule Conflict',
+            `This session overlaps with ${result.conflict.subject} (${result.conflict.schedule}). Do you still want to book this session?`,
+            [
+              {
+                text: 'Cancel',
+                style: 'cancel',
+              },
+              {
+                text: 'Book Anyway',
+                onPress: () => {
+                  void saveBooking(true);
+                },
+              },
+            ],
+          );
+          return;
+        }
+
         setFormError(result.message);
         return;
       }
@@ -91,10 +100,38 @@ export function BookSessionScreen({ navigation, route }: BookSessionProps) {
       );
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Could not save the booking. Try again.',
+        error instanceof Error
+          ? error.message
+          : 'Could not save the booking. Try again.',
       );
     }
-  }, [studentId, topic, session, createBooking, navigation]);
+  },
+  [session, topic, studentId, createBooking, navigation],
+);
+
+const handleSubmit = useCallback(async () => {
+  const nextErrors: FormErrors = {
+    studentId: validateStudentId(studentId),
+    topic: validateTopic(topic),
+  };
+
+  setErrors(nextErrors);
+
+  if (
+    nextErrors.studentId !== undefined ||
+    nextErrors.topic !== undefined
+  ) {
+    return;
+  }
+
+  if (session === undefined) {
+    return;
+  }
+
+  setFormError(null);
+
+  await saveBooking(false);
+}, [studentId, topic, session, saveBooking]);
 
   if (sessionQuery.isLoading) {
     return (
