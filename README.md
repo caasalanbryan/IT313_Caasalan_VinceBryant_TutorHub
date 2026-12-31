@@ -792,14 +792,17 @@ Fill in only details that have been personally verified. Do not leave example cr
 - **TypeScript check:** Replace this line with the actual result of `npx tsc --noEmit`.
 - **Expo/EAS preview build:** Add the real preview build URL after a successful build. If no build was produced, remove this line rather than inventing a link.
 
+
 ### Debugging and Problem-Solving Record
 
-Add one real issue encountered during development, the steps used to identify it, the change made, and how the fix was verified. Use this format:
+- **Problem:** While adding the SessionsScreen automated tests, the test cases initially failed because the testing render result was handled incorrectly. TypeScript also reported errors involving the required navigation route parameter and incomplete mocked query results.
 
-- **Problem:** [Describe the actual error or unexpected behavior.]
-- **Investigation:** [Describe the log, screen, or code area checked.]
-- **Solution:** [Describe the actual code or configuration change.]
-- **Verification:** [Describe the test performed and its actual result.]
+- **Investigation:** Reviewed the SessionsScreen component, useSessions hook, session service, TutoringSession type, package.json, and existing screen tests. Ran Jest and TypeScript checks to identify the issues.
+
+- **Solution:** Updated the SessionsScreen test setup to use asynchronous rendering, supplied the required navigation and route props, and corrected the mocked query return types.
+
+- **Verification:** Ran `npm test -- --runInBand`, which passed all 10 test suites and 51 tests. Also ran `npx tsc --noEmit`, which completed without TypeScript errors.
+
 
 ### Final Submission Checklist
 
