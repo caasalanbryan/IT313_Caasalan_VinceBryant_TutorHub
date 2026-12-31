@@ -1,10 +1,13 @@
+
 /**
  * Query checks for the Supabase data access layer.
  *
- * These tests do not touch the network. They check that every query carries
- * the signed in user id, that a missing profile row is repaired from the real
- * account data, and that a "permission denied" answer is passed to the screen
- * with its original message.
+ * These tests do not touch the network. They check that:
+ * - Profiles are read only for the signed-in user.
+ * - Missing profile rows are repaired using account data.
+ * - Booking queries rely on Supabase Row Level Security (RLS).
+ * - Booking inserts include the signed-in user's ID.
+ * - Database permission and duplicate errors are handled.
  */
 
 import {
@@ -28,12 +31,17 @@ type Chain = {
   order: jest.Mock;
   single: jest.Mock;
   maybeSingle: jest.Mock;
-  then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => unknown;
+  then: (
+    resolve: (value: unknown) => unknown,
+    reject?: (reason: unknown) => unknown,
+  ) => unknown;
 };
 
 type MockedClient = { from: jest.Mock };
 
-const { supabase } = jest.requireMock('@/lib/supabase') as { supabase: MockedClient };
+const { supabase } = jest.requireMock('@/lib/supabase') as {
+  supabase: MockedClient;
+};
 
 function makeChain(result: QueryResult): Chain {
   const chain = {
@@ -45,11 +53,20 @@ function makeChain(result: QueryResult): Chain {
     order: jest.fn(),
     single: jest.fn(async () => result),
     maybeSingle: jest.fn(async () => result),
-    then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) =>
-      Promise.resolve(result).then(resolve, reject),
+    then: (
+      resolve: (value: unknown) => unknown,
+      reject?: (reason: unknown) => unknown,
+    ) => Promise.resolve(result).then(resolve, reject),
   };
 
-  for (const method of ['select', 'insert', 'update', 'upsert', 'eq', 'order'] as const) {
+  for (const method of [
+    'select',
+    'insert',
+    'update',
+    'upsert',
+    'eq',
+    'order',
+  ] as const) {
     chain[method].mockImplementation(() => chain);
   }
 
@@ -106,7 +123,10 @@ describe('fetchProfile', () => {
 
   it('repairs a missing row from the real account data', async () => {
     const chain = makeChain({ data: null, error: null });
-    chain.single.mockResolvedValue({ data: { ...PROFILE, bio: '' }, error: null });
+    chain.single.mockResolvedValue({
+      data: { ...PROFILE, bio: '' },
+      error: null,
+    });
     supabase.from.mockReturnValue(chain);
 
     const profile = await fetchProfile('user-1', {
@@ -130,25 +150,38 @@ describe('fetchProfile', () => {
   it('shows the permission error instead of a fake profile', async () => {
     const chain = makeChain({
       data: null,
-      error: { message: 'permission denied for table profiles', code: '42501' },
+      error: {
+        message: 'permission denied for table profiles',
+        code: '42501',
+      },
     });
     supabase.from.mockReturnValue(chain);
 
     await expect(
-      fetchProfile('user-1', { fullName: '', email: '', studentId: '' }),
+      fetchProfile('user-1', {
+        fullName: '',
+        email: '',
+        studentId: '',
+      }),
     ).rejects.toThrow('permission denied for table profiles');
   });
 });
 
 describe('fetchBookings', () => {
-  it('asks for the rows of one student only', async () => {
+  it('fetches bookings without a user filter and relies on RLS', async () => {
     const chain = makeChain({ data: [BOOKING], error: null });
     supabase.from.mockReturnValue(chain);
 
-    const bookings = await fetchBookings('user-1');
+    const bookings = await fetchBookings();
 
     expect(supabase.from).toHaveBeenCalledWith('bookings');
-    expect(chain.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(chain.eq).not.toHaveBeenCalledWith(
+      'user_id',
+      expect.anything(),
+    );
+    expect(chain.order).toHaveBeenCalledWith('created_at', {
+      ascending: false,
+    });
     expect(bookings).toHaveLength(1);
     expect(bookings[0]?.sessionId).toBe(3);
   });
@@ -178,24 +211,40 @@ describe('insertBooking', () => {
   it('keeps the database message when access is denied', async () => {
     const chain = makeChain({
       data: null,
-      error: { message: 'permission denied for table bookings', code: '42501' },
+      error: {
+        message: 'permission denied for table bookings',
+        code: '42501',
+      },
     });
     supabase.from.mockReturnValue(chain);
 
     await expect(
-      insertBooking({ userId: 'user-1', sessionId: 3, studentId: '1', topic: 'Arrays' }),
+      insertBooking({
+        userId: 'user-1',
+        sessionId: 3,
+        studentId: '1',
+        topic: 'Arrays',
+      }),
     ).rejects.toThrow('permission denied for table bookings');
   });
 
   it('reports a duplicate booking in plain words', async () => {
     const chain = makeChain({
       data: null,
-      error: { message: 'duplicate key value violates unique constraint', code: '23505' },
+      error: {
+        message: 'duplicate key value violates unique constraint',
+        code: '23505',
+      },
     });
     supabase.from.mockReturnValue(chain);
 
     await expect(
-      insertBooking({ userId: 'user-1', sessionId: 3, studentId: '1', topic: 'Arrays' }),
+      insertBooking({
+        userId: 'user-1',
+        sessionId: 3,
+        studentId: '1',
+        topic: 'Arrays',
+      }),
     ).rejects.toThrow('You already booked this session.');
   });
 });

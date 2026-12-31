@@ -10,9 +10,9 @@ import {
   setBookingStatus,
 } from '@/services/bookingsService';
 import { fetchSessions, sessionsQueryKey } from '@/services/sessionsService';
-import { setReminderId, takeReminderId } from '@/services/reminderStore';
+import { takeReminderId } from '@/services/reminderStore';
 import type { Booking, TutoringSession } from '@/types/tutoring';
-import { cancelSessionReminder, scheduleSessionReminder } from '@/utils/notifications';
+import { cancelSessionReminder } from '@/utils/notifications';
 import { hasConflict } from '@/utils/schedule';
 
 export function useBookingsQuery() {
@@ -21,7 +21,7 @@ export function useBookingsQuery() {
 
   return useQuery({
     queryKey: [...bookingsQueryKey, userId ?? 'anonymous'],
-    queryFn: () => fetchBookings(userId ?? ''),
+    queryFn: () => fetchBookings(),
     enabled: userId !== undefined,
   });
 }
@@ -72,7 +72,7 @@ export function useCreateBooking() {
       }
 
       const [existing, sessions] = await Promise.all([
-        fetchBookings(userId),
+        fetchBookings(),
         fetchSessions(),
       ]);
 
@@ -105,12 +105,6 @@ if (conflict !== null && !input.allowConflict) {
         studentId: input.studentId ?? profileStudentId,
         topic: input.topic,
       });
-
-      const reminderId = await scheduleSessionReminder(input.session);
-
-      if (reminderId !== null) {
-        await setReminderId(booking.id, reminderId);
-      }
 
       return { ok: true, booking };
     },

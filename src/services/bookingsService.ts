@@ -18,11 +18,10 @@ function toBooking(row: BookingRow): Booking {
   };
 }
 
-export async function fetchBookings(userId: string): Promise<Booking[]> {
+export async function fetchBookings(): Promise<Booking[]> {
   const { data, error } = await supabase
     .from('bookings')
     .select('*')
-    .eq('user_id', userId)
     .order('created_at', { ascending: false });
 
   if (error !== null) {
