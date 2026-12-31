@@ -1,22 +1,23 @@
 
-import { render } from '@testing-library/react-native';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, waitFor } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 
-import { useHasConflict } from '@/hooks/useBookings';
-import { useSessionsQuery } from '@/hooks/useSessions';
+import { fetchSessions } from '@/services/sessionsService';
 import { SessionsScreen } from '@/screens/SessionsScreen';
 import type { TutoringSession } from '@/types/tutoring';
 
-jest.mock('@/hooks/useSessions', () => ({
-  useSessionsQuery: jest.fn(),
+jest.mock('@/services/sessionsService', () => ({
+  fetchSessions: jest.fn(),
+  fetchSessionById: jest.fn(),
+  sessionsQueryKey: ['sessions'],
 }));
 
 jest.mock('@/hooks/useBookings', () => ({
-  useHasConflict: jest.fn(),
+  useHasConflict: jest.fn(() => () => null),
 }));
 
-const mockUseSessionsQuery = jest.mocked(useSessionsQuery);
-const mockUseHasConflict = jest.mocked(useHasConflict);
+const mockFetchSessions = jest.mocked(fetchSessions);
 
 const sampleSession: TutoringSession = {
   id: 1,
@@ -47,44 +48,50 @@ const route = {
 } as ComponentProps<typeof SessionsScreen>['route'];
 
 async function renderSessionsScreen() {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
   return render(
-    <SessionsScreen navigation={navigation} route={route} />,
+    <QueryClientProvider client={queryClient}>
+      <SessionsScreen navigation={navigation} route={route} />
+    </QueryClientProvider>,
   );
 }
 
 describe('SessionsScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    mockUseHasConflict.mockReturnValue(() => null);
   });
 
-  it('displays sessions after successful loading', async () => {
-    mockUseSessionsQuery.mockReturnValue({
-      data: [sampleSession],
-      isLoading: false,
-      isError: false,
-      isRefetching: false,
-      refetch: jest.fn(),
-    } as unknown as ReturnType<typeof useSessionsQuery>);
+  it('displays sessions returned by the mocked service', async () => {
+    mockFetchSessions.mockResolvedValueOnce([sampleSession]);
 
     const screen = await renderSessionsScreen();
 
-    expect(screen.getByText('Data Structures')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Data Structures')).toBeTruthy();
+    });
+
+    expect(screen.getByText('Juan Dela Cruz · BSIT 4')).toBeTruthy();
+   expect(screen.getAllByText('Programming').length).toBeGreaterThan(0);
   });
 
-  it('displays an error message when sessions fail to load', async () => {
-    mockUseSessionsQuery.mockReturnValue({
-      data: undefined,
-      error: new Error('Network unavailable'),
-      isLoading: false,
-      isError: true,
-      isRefetching: false,
-      refetch: jest.fn(),
-    } as unknown as ReturnType<typeof useSessionsQuery>);
+  it('displays an error when the mocked service fails', async () => {
+    mockFetchSessions.mockRejectedValueOnce(
+      new Error('Network unavailable'),
+    );
 
     const screen = await renderSessionsScreen();
 
-    expect(screen.getByText('Could not load sessions')).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.getByText('Could not load sessions')).toBeTruthy();
+    });
+
     expect(screen.getByText('Network unavailable')).toBeTruthy();
     expect(screen.getByText('Retry')).toBeTruthy();
   });
