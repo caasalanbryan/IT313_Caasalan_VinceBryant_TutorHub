@@ -78,13 +78,13 @@ export function SessionsScreen({ navigation }: SessionsScreenProps) {
         <FlatList
           data={visibleSessions}
           keyExtractor={(item) => item.id.toString()}
-          renderItem={({ item }) => (
-  <SessionCard
-    session={item}
-    onPress={() => openSession(item)}
-    hasConflict={hasConflict(item, sessions) !== null}
-  />
-)}
+                   renderItem={({ item }) => (
+            <SessionCard
+              session={item}
+              onPress={openSession}
+              hasConflict={hasConflict(item, sessions) !== null}
+            />
+          )}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
           refreshing={sessionsQuery.isRefetching}

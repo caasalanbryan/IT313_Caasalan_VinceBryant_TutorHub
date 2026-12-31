@@ -7,7 +7,7 @@ import { cardShadow, colors, radius, spacing, typography } from '@/utils/theme';
 
 type SessionCardProps = {
   session: TutoringSession;
-  onPress: () => void;
+  onPress: (session: TutoringSession) => void;
   hasConflict?: boolean;
 };
 
@@ -22,7 +22,7 @@ function SessionCardComponent({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${session.subject}, tutor ${session.tutor}${hasConflict ? ', schedule conflict' : ''}`}
-      onPress={onPress}
+     onPress={() => onPress(session)}
       style={({ pressed }) => [
         styles.card,
         cardShadow,
