@@ -1,6 +1,6 @@
-
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   waitFor,
@@ -176,15 +176,15 @@ describe('SessionDetailsScreen check-in', () => {
 
     const rendered = await renderScreen();
 
-    fireEvent.press(rendered.getByText('Check In'));
-
-    await waitFor(() => {
-      expect(
-        rendered.getByText(
-          'Location permission is needed to check in. Tap Check In again and allow access.',
-        ),
-      ).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(rendered.getByText('Check In'));
     });
+
+    expect(
+      await rendered.findByText(
+        'Location permission is needed to check in. Tap Check In again and allow access.',
+      ),
+    ).toBeTruthy();
 
     expect(mutateAsync).not.toHaveBeenCalled();
   });
@@ -205,13 +205,13 @@ describe('SessionDetailsScreen check-in', () => {
 
     const rendered = await renderScreen();
 
-    fireEvent.press(rendered.getByText('Check In'));
-
-    await waitFor(() => {
-      expect(
-        rendered.getByText(/Check-in needs 200 m or closer/),
-      ).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(rendered.getByText('Check In'));
     });
+
+    expect(
+      await rendered.findByText(/Check-in needs 200 m or closer/),
+    ).toBeTruthy();
 
     expect(mutateAsync).not.toHaveBeenCalled();
   });
@@ -219,13 +219,12 @@ describe('SessionDetailsScreen check-in', () => {
   it('checks in successfully when the student is within the allowed radius', async () => {
     const rendered = await renderScreen();
 
-    fireEvent.press(rendered.getByText('Check In'));
-
-    await waitFor(() => {
-      expect(mutateAsync).toHaveBeenCalledWith(booking);
+    await act(async () => {
+      fireEvent.press(rendered.getByText('Check In'));
     });
 
     await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith(booking);
       expect(
         rendered.getByText(/Checked in at Room 204/),
       ).toBeTruthy();
@@ -239,12 +238,14 @@ describe('SessionDetailsScreen check-in', () => {
 
     const rendered = await renderScreen();
 
-    fireEvent.press(rendered.getByText('Check In'));
-
-    await waitFor(() => {
-      expect(
-        rendered.getByText('Check-in failed: Database update failed'),
-      ).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(rendered.getByText('Check In'));
     });
+
+    expect(
+      await rendered.findByText(
+        'Check-in failed: Database update failed',
+      ),
+    ).toBeTruthy();
   });
 });

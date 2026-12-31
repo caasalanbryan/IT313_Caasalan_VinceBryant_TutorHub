@@ -175,12 +175,16 @@ export function ProfileScreen() {
     }
 
     const nextErrors: EditErrors = {
-      fullName: validateFullName(draft.fullName),
-      studentId: validateStudentId(draft.studentId),
-      program: validateOptionalText(draft.program, 'Program'),
-      yearLevel: validateOptionalText(draft.yearLevel, 'Year level'),
-      bio: validateOptionalText(draft.bio, 'Bio'),
-    };
+  fullName: validateFullName(draft.fullName),
+  studentId: validateStudentId(draft.studentId),
+  program: validateOptionalText(draft.program, 'Program'),
+  yearLevel:
+    draft.yearLevel.trim().length > 0 &&
+    !/^[1-9]$/.test(draft.yearLevel.trim())
+      ? 'Enter a valid year level.'
+      : undefined,
+  bio: validateOptionalText(draft.bio, 'Bio'),
+};
 
     setErrors(nextErrors);
 
